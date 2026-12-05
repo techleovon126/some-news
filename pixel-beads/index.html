@@ -1,0 +1,592 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<title>创意画板 · 电子拼豆</title>
+<script async src="https://cdn.jsdelivr.net/npm/@tencent-ai/workbuddy-analytics@latest/lib/analytics.global.js"></script>
+<style>
+  :root {
+    --purple: #7c3aed;
+    --pink: #f43f9a;
+    --panel: rgba(255,255,255,.10);
+    --line: rgba(255,255,255,.22);
+  }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html, body { margin: 0; min-height: 100%; }
+  body {
+    font-family: "PingFang SC", "Microsoft YaHei", system-ui, sans-serif;
+    color: #fff;
+    background:
+      radial-gradient(circle at 15% 12%, rgba(168,85,247,.35), transparent 34%),
+      radial-gradient(circle at 85% 78%, rgba(236,72,153,.28), transparent 32%),
+      linear-gradient(160deg, #2b0f5e 0%, #4c1d95 48%, #2e1065 100%);
+    background-attachment: fixed;
+    min-height: 100vh;
+    padding: 18px 14px 42px;
+  }
+  .stars {
+    position: fixed; inset: 0; pointer-events: none; opacity: .5; z-index: 0;
+    background-image:
+      radial-gradient(1.5px 1.5px at 12% 22%, #fff 50%, transparent 51%),
+      radial-gradient(1.5px 1.5px at 74% 14%, #fff 50%, transparent 51%),
+      radial-gradient(1px 1px at 35% 68%, #fff 50%, transparent 51%),
+      radial-gradient(1.5px 1.5px at 88% 46%, #fff 50%, transparent 51%),
+      radial-gradient(1px 1px at 22% 86%, #fff 50%, transparent 51%),
+      radial-gradient(1px 1px at 60% 92%, #fff 50%, transparent 51%);
+  }
+  #app { position: relative; z-index: 1; max-width: 520px; margin: 0 auto; }
+  .screen { display: none; animation: fade .22s ease; }
+  .screen.active { display: block; }
+  @keyframes fade { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
+
+  .card {
+    background: var(--panel);
+    border: 1px solid var(--line);
+    border-radius: 22px;
+    padding: 20px;
+    box-shadow: 0 14px 40px rgba(20,5,60,.35);
+    backdrop-filter: blur(8px);
+  }
+  .brand { text-align: center; margin: 14px 0 22px; }
+  .brand h1 {
+    margin: 0; font-size: clamp(30px, 9vw, 42px); letter-spacing: 2px;
+    background: linear-gradient(90deg, #fff 10%, #ffd6f2 45%, #a5f3fc 90%);
+    -webkit-background-clip: text; background-clip: text; color: transparent;
+    text-shadow: 0 4px 18px rgba(244,63,154,.35);
+  }
+  .brand p { margin: 6px 0 0; font-size: 13px; color: #e9d5ff; opacity: .9; }
+  .mascot { font-size: 46px; line-height: 1; margin-bottom: 6px; }
+
+  button { font: inherit; cursor: pointer; }
+  .btn {
+    display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+    min-height: 46px; padding: 0 18px; border: 0; border-radius: 999px;
+    font-weight: 700; font-size: 15px; color: #fff;
+    background: linear-gradient(100deg, var(--pink), var(--purple));
+    box-shadow: 0 6px 18px rgba(124,58,237,.4);
+    transition: transform .12s ease, filter .12s ease;
+  }
+  .btn:active { transform: scale(.97); }
+  .btn:disabled { opacity: .45; cursor: not-allowed; }
+  .btn.block { width: 100%; font-size: 17px; min-height: 52px; }
+  .btn.ghost { background: rgba(255,255,255,.14); box-shadow: none; border: 1px solid var(--line); }
+  .btn.small { min-height: 38px; padding: 0 14px; font-size: 13px; }
+  .btn.danger { background: linear-gradient(100deg, #fb7185, #e11d48); box-shadow: none; }
+
+  .field-label { font-size: 13px; color: #e9d5ff; margin: 22px 0 8px; font-weight: 600; }
+  select, input {
+    width: 100%; min-height: 46px; padding: 0 14px; border-radius: 14px;
+    border: 1px solid rgba(167,139,250,.55); background: rgba(30,10,70,.72); color: #fff;
+    font: inherit; outline: none;
+  }
+  select option { background: #2e1065; }
+  .row { display: flex; gap: 10px; align-items: center; }
+  .row > .btn { flex: 1; }
+
+  .works { margin-top: 22px; }
+  .works h2 { font-size: 14px; color: #e9d5ff; margin: 0 0 10px; }
+  .work-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
+  .work-card {
+    background: rgba(255,255,255,.10); border: 1px solid var(--line);
+    border-radius: 14px; padding: 8px; text-align: center; cursor: pointer;
+  }
+  .work-card:active { transform: scale(.97); }
+  .work-card canvas { width: 100%; aspect-ratio: 1; image-rendering: pixelated; border-radius: 8px; background: #fff; }
+  .work-card span { display: block; font-size: 12px; margin-top: 6px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .empty { font-size: 13px; color: #ddd6fe; opacity: .8; text-align: center; padding: 14px 0; }
+
+  .topbar { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 12px; }
+  .topbar h2 { font-size: 17px; margin: 0; flex: 1; text-align: center; }
+  .icon-btn {
+    min-width: 42px; height: 42px; border-radius: 14px; border: 1px solid var(--line);
+    background: rgba(255,255,255,.14); color: #fff; font-size: 18px; font-weight: 700;
+  }
+  .board-wrap {
+    background: linear-gradient(145deg, rgba(167,139,250,.45), rgba(124,58,237,.25));
+    border: 1px solid rgba(255,255,255,.3); border-radius: 18px; padding: 10px;
+    box-shadow: inset 0 2px 8px rgba(255,255,255,.25), 0 10px 26px rgba(15,3,50,.35);
+  }
+  .board {
+    display: grid; grid-template-columns: repeat(16, 1fr); gap: 1px;
+    background: rgba(255,255,255,.30); border-radius: 8px; overflow: hidden;
+    touch-action: none; user-select: none;
+  }
+  .cell {
+    position: relative; aspect-ratio: 1; border: 0; padding: 0; background: #fff;
+    border-radius: 2px; min-width: 0;
+  }
+  .cell::after {
+    content: ""; position: absolute; left: 18%; top: 14%; width: 34%; height: 26%;
+    border-radius: 50%; background: rgba(255,255,255,.55); pointer-events: none;
+  }
+  .cell:hover { outline: 2px solid #fff; outline-offset: -2px; z-index: 2; }
+  .board.readonly .cell { cursor: default; }
+  .board.readonly .cell:hover { outline: none; }
+
+  .palette-label { font-size: 12px; color: #e9d5ff; margin: 16px 0 8px; }
+  .palette { display: grid; grid-template-columns: repeat(8, 1fr); gap: 7px; }
+  .swatch {
+    aspect-ratio: 1; border-radius: 12px; border: 2px solid rgba(255,255,255,.35);
+    box-shadow: 0 3px 8px rgba(0,0,0,.2); padding: 0;
+  }
+  .swatch.selected { border-color: #fff; transform: scale(1.1); box-shadow: 0 0 0 3px rgba(255,255,255,.35); }
+  .tools { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; margin-top: 14px; }
+  .tools .btn { min-height: 42px; padding: 0 4px; font-size: 12px; border-radius: 12px; }
+  .tools .btn.on { background: linear-gradient(100deg, #fff, #a5f3fc); color: #4c1d95; }
+  .hint { font-size: 12px; color: #ede9fe; opacity: .85; text-align: center; margin-top: 12px; }
+
+  .viewer-title { text-align: center; font-size: 15px; margin: 4px 0 14px; color: #f5d0fe; }
+  .meta { text-align: center; font-size: 12px; color: #ddd6fe; margin-top: 10px; }
+
+  .modal {
+    position: fixed; inset: 0; z-index: 10; display: grid; place-items: center;
+    background: rgba(15,3,45,.72); padding: 20px;
+  }
+  .modal.hidden { display: none; }
+  .modal .card { width: 100%; max-width: 340px; }
+  .modal h3 { margin: 0 0 12px; font-size: 17px; }
+  .modal .row { margin-top: 16px; }
+  .toast {
+    position: fixed; left: 50%; bottom: 28px; transform: translateX(-50%) translateY(20px);
+    background: #fff; color: #4c1d95; font-weight: 700; font-size: 14px;
+    padding: 10px 18px; border-radius: 999px; opacity: 0; pointer-events: none;
+    transition: opacity .2s, transform .2s; z-index: 20;
+  }
+  .toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+  @media (max-width: 380px) {
+    .work-grid { grid-template-columns: repeat(2, 1fr); }
+    .palette { gap: 5px; }
+  }
+</style>
+</head>
+<body>
+<div class="stars" aria-hidden="true"></div>
+<main id="app">
+
+  <!-- 首页 -->
+  <section id="home" class="screen active">
+    <div class="brand">
+      <div class="mascot" aria-hidden="true">🧩</div>
+      <h1>创意画板</h1>
+      <p>电子拼豆 · 一格一粒，拼出你的图案</p>
+    </div>
+    <div class="card">
+      <button id="startBtn" class="btn block">开始创作</button>
+      <div class="field-label">选择作品</div>
+      <div class="row">
+        <select id="workSelect" aria-label="选择作品"></select>
+        <button id="openBtn" class="btn small">打开</button>
+      </div>
+      <div class="works">
+        <h2>我的作品</h2>
+        <div id="workGrid" class="work-grid"></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- 编辑页 -->
+  <section id="editor" class="screen">
+    <div class="topbar">
+      <button id="editorBack" class="icon-btn" aria-label="返回">‹</button>
+      <h2>创意画板</h2>
+      <button id="saveBtn" class="btn small">保存</button>
+    </div>
+    <div class="board-wrap"><div id="editBoard" class="board"></div></div>
+    <div class="palette-label">选颜色</div>
+    <div id="palette" class="palette"></div>
+    <div class="tools">
+      <button id="eraserBtn" class="btn ghost">橡皮</button>
+      <button id="undoBtn" class="btn ghost">撤销</button>
+      <button id="clearBtn" class="btn ghost">清空</button>
+      <button id="exportBtn" class="btn ghost">导出图</button>
+    </div>
+    <p class="hint">点一下涂一格，按住拖动可以连续涂；橡皮点一下擦掉一格。</p>
+  </section>
+
+  <!-- 查看页 -->
+  <section id="viewer" class="screen">
+    <div class="topbar">
+      <button id="viewerBack" class="icon-btn" aria-label="返回">‹</button>
+      <h2>我的作品</h2>
+      <div class="row" style="flex:none">
+        <button id="viewDelete" class="btn small danger">删除</button>
+        <button id="viewEdit" class="btn small">修改</button>
+      </div>
+    </div>
+    <div class="viewer-title" id="viewName"></div>
+    <div class="board-wrap"><div id="viewBoard" class="board readonly"></div></div>
+    <div class="meta" id="viewMeta"></div>
+  </section>
+
+</main>
+
+<div id="nameModal" class="modal hidden">
+  <div class="card">
+    <h3 id="modalTitle">给作品起个名字</h3>
+    <input id="nameInput" maxlength="16" placeholder="例如：小猫" autocomplete="off">
+    <div class="row">
+      <button id="nameCancel" class="btn ghost">取消</button>
+      <button id="nameOk" class="btn">保存</button>
+    </div>
+  </div>
+</div>
+<div id="toast" class="toast"></div>
+
+<script>
+(function () {
+  "use strict";
+
+  var SIZE = 16;
+  var KEY = "dianzi-pindou-works-v1";
+  var COLORS = [
+    { name: "粉", hex: "#ff4fd8" },
+    { name: "紫", hex: "#a259ff" },
+    { name: "红", hex: "#ff4d4d" },
+    { name: "橙", hex: "#ff9a3c" },
+    { name: "黄", hex: "#ffd23f" },
+    { name: "绿", hex: "#35d07f" },
+    { name: "蓝", hex: "#3b82f6" },
+    { name: "黑", hex: "#1a1a1a" }
+  ];
+  var CODE = { K: "#1a1a1a", O: "#ff9a3c", R: "#ff4d4d", P: "#ff4fd8", Y: "#ffd23f" };
+
+  var SAMPLE_ROWS = [
+    "................",
+    "..KK........KK..",
+    ".KOOK......KOOK.",
+    ".KOOOKKKKKKOOOK.",
+    "KOOOOKKKKKKOOOOK",
+    "KOOOOKKKKKKOOOOK",
+    "KOOOOOOOOOOOOOOK",
+    "KOOOOPKKKKPOOOOK",
+    "KOOOOKKKKKKOOOOK",
+    "KKOOOOOOOOOOOOKK",
+    ".KKOOOOOOOOOOKK.",
+    "..KKOOOOOOOOKK..",
+    "...KKKOOOOKKK...",
+    ".....KRRRRK.....",
+    "......KKKK......",
+    "................"
+  ];
+
+  function sampleCells() {
+    var cells = [];
+    SAMPLE_ROWS.forEach(function (row) {
+      for (var i = 0; i < SIZE; i++) cells.push(CODE[row[i]] || null);
+    });
+    return cells;
+  }
+
+  var state = {
+    works: [],
+    cells: new Array(SIZE * SIZE).fill(null),
+    original: null,
+    color: COLORS[0].hex,
+    editingId: null,
+    viewId: null,
+    undo: [],
+    drawing: false,
+    eraser: false,
+    strokeErase: false
+  };
+
+  var $ = function (id) { return document.getElementById(id); };
+
+  function uid() { return "w" + Date.now() + Math.floor(Math.random() * 1000); }
+
+  function loadWorks() {
+    var raw = localStorage.getItem(KEY);
+    if (raw === null) {
+      var seed = [{ id: uid(), name: "小猫", createdAt: Date.now(), updatedAt: Date.now(), cells: sampleCells() }];
+      localStorage.setItem(KEY, JSON.stringify(seed));
+      return seed;
+    }
+    try {
+      var parsed = JSON.parse(raw);
+      return Array.isArray(parsed) ? parsed : [];
+    } catch (e) { return []; }
+  }
+
+  function persist() {
+    localStorage.setItem(KEY, JSON.stringify(state.works));
+  }
+
+  function show(id) {
+    ["home", "editor", "viewer"].forEach(function (s) { $(s).classList.toggle("active", s === id); });
+    window.scrollTo(0, 0);
+  }
+
+  function toast(msg) {
+    var t = $("toast");
+    t.textContent = msg;
+    t.classList.add("show");
+    clearTimeout(toast.timer);
+    toast.timer = setTimeout(function () { t.classList.remove("show"); }, 1600);
+  }
+
+  function makeCell(index, readonly) {
+    var b = document.createElement("button");
+    b.type = "button";
+    b.className = "cell";
+    b.dataset.i = index;
+    if (readonly) b.disabled = true;
+    return b;
+  }
+
+  function buildBoard(el, readonly) {
+    el.innerHTML = "";
+    var frag = document.createDocumentFragment();
+    for (var i = 0; i < SIZE * SIZE; i++) frag.appendChild(makeCell(i, readonly));
+    el.appendChild(frag);
+  }
+
+  function paintBoard(el, cells) {
+    var nodes = el.children;
+    for (var i = 0; i < nodes.length; i++) {
+      nodes[i].style.background = cells[i] || "#fff";
+    }
+  }
+
+  function drawCanvas(canvas, cells) {
+    var ctx = canvas.getContext("2d");
+    var unit = canvas.width / SIZE;
+    ctx.clearRect(0, 0, canvas.width, canvas.height);
+    ctx.fillStyle = "#ffffff";
+    ctx.fillRect(0, 0, canvas.width, canvas.height);
+    cells.forEach(function (color, i) {
+      if (!color) return;
+      var x = (i % SIZE) * unit;
+      var y = Math.floor(i / SIZE) * unit;
+      ctx.fillStyle = color;
+      ctx.beginPath();
+      ctx.arc(x + unit / 2, y + unit / 2, unit * 0.44, 0, Math.PI * 2);
+      ctx.fill();
+    });
+  }
+
+  function renderWorks() {
+    var sel = $("workSelect");
+    sel.innerHTML = "";
+    var grid = $("workGrid");
+    grid.innerHTML = "";
+
+    if (!state.works.length) {
+      var e = document.createElement("div");
+      e.className = "empty";
+      e.textContent = "还没有作品，点「开始创作」画一个吧";
+      grid.appendChild(e);
+      $("openBtn").disabled = true;
+      return;
+    }
+    $("openBtn").disabled = false;
+
+    state.works.forEach(function (w) {
+      var opt = document.createElement("option");
+      opt.value = w.id;
+      opt.textContent = w.name;
+      sel.appendChild(opt);
+
+      var card = document.createElement("div");
+      card.className = "work-card";
+      var cv = document.createElement("canvas");
+      cv.width = 96; cv.height = 96;
+      drawCanvas(cv, w.cells);
+      var label = document.createElement("span");
+      label.textContent = w.name;
+      card.appendChild(cv);
+      card.appendChild(label);
+      card.addEventListener("click", function () { openViewer(w.id); });
+      grid.appendChild(card);
+    });
+  }
+
+  function renderPalette() {
+    var p = $("palette");
+    p.innerHTML = "";
+    COLORS.forEach(function (c) {
+      var b = document.createElement("button");
+      b.type = "button";
+      b.className = "swatch" + (c.hex === state.color ? " selected" : "");
+      b.style.background = c.hex;
+      b.title = c.name;
+      b.setAttribute("aria-label", c.name);
+      b.addEventListener("click", function () {
+        state.color = c.hex;
+        state.eraser = false;
+        $("eraserBtn").classList.remove("on");
+        renderPalette();
+      });
+      p.appendChild(b);
+    });
+  }
+
+  function newWork() {
+    state.editingId = null;
+    state.cells = new Array(SIZE * SIZE).fill(null);
+    state.original = state.cells.slice();
+    state.undo = [];
+    state.eraser = false;
+    state.color = COLORS[0].hex;
+    $("eraserBtn").classList.remove("on");
+    buildBoard($("editBoard"), false);
+    paintBoard($("editBoard"), state.cells);
+    renderPalette();
+    show("editor");
+  }
+
+  function openEditor(id) {
+    var w = state.works.find(function (x) { return x.id === id; });
+    if (!w) return;
+    state.editingId = w.id;
+    state.cells = w.cells.slice();
+    state.original = w.cells.slice();
+    state.undo = [];
+    state.eraser = false;
+    buildBoard($("editBoard"), false);
+    paintBoard($("editBoard"), state.cells);
+    renderPalette();
+    show("editor");
+  }
+
+  function openViewer(id) {
+    var w = state.works.find(function (x) { return x.id === id; });
+    if (!w) return;
+    state.viewId = w.id;
+    $("viewName").textContent = w.name;
+    $("viewMeta").textContent = "保存于 " + new Date(w.updatedAt).toLocaleString("zh-CN");
+    buildBoard($("viewBoard"), true);
+    paintBoard($("viewBoard"), w.cells);
+    show("viewer");
+  }
+
+  function applyCell(el, erase) {
+    var i = Number(el.dataset.i);
+    var next = erase ? null : state.color;
+    if (state.cells[i] === next) return;
+    state.cells[i] = next;
+    el.style.background = next || "#fff";
+  }
+
+  function pushUndo() {
+    state.undo.push(state.cells.slice());
+    if (state.undo.length > 50) state.undo.shift();
+  }
+
+  function startSave() {
+    var name = state.editingId
+      ? (state.works.find(function (w) { return w.id === state.editingId; }) || {}).name
+      : "作品 " + (state.works.length + 1);
+    $("modalTitle").textContent = state.editingId ? "修改作品名字" : "给作品起个名字";
+    $("nameInput").value = name || "";
+    $("nameModal").classList.remove("hidden");
+    $("nameInput").focus();
+    $("nameInput").select();
+  }
+
+  function confirmSave() {
+    var name = $("nameInput").value.trim() || "未命名作品";
+    var now = Date.now();
+    if (state.editingId) {
+      var w = state.works.find(function (x) { return x.id === state.editingId; });
+      if (w) { w.name = name; w.cells = state.cells.slice(); w.updatedAt = now; }
+    } else {
+      state.works.unshift({ id: uid(), name: name, createdAt: now, updatedAt: now, cells: state.cells.slice() });
+    }
+    persist();
+    state.editingId = null;
+    state.original = state.cells.slice();
+    $("nameModal").classList.add("hidden");
+    toast("已保存");
+    show("home");
+    renderWorks();
+  }
+
+  function exportPNG() {
+    var cv = document.createElement("canvas");
+    cv.width = 512; cv.height = 512;
+    drawCanvas(cv, state.cells);
+    var a = document.createElement("a");
+    a.download = "我的拼豆.png";
+    a.href = cv.toDataURL("image/png");
+    a.click();
+    toast("已导出图片");
+  }
+
+  // 首页
+  $("startBtn").addEventListener("click", newWork);
+  $("openBtn").addEventListener("click", function () {
+    var id = $("workSelect").value;
+    if (id) openViewer(id);
+  });
+
+  // 编辑页
+  $("editorBack").addEventListener("click", function () {
+    var dirty = state.original && state.cells.some(function (c, i) { return c !== state.original[i]; });
+    if (!dirty || confirm("还没保存，确定离开吗？")) show("home");
+  });
+  $("saveBtn").addEventListener("click", startSave);
+  $("eraserBtn").addEventListener("click", function () {
+    state.eraser = !state.eraser;
+    $("eraserBtn").classList.toggle("on", state.eraser);
+  });
+  $("undoBtn").addEventListener("click", function () {
+    if (!state.undo.length) { toast("没有可撤销的操作"); return; }
+    state.cells = state.undo.pop();
+    paintBoard($("editBoard"), state.cells);
+  });
+  $("clearBtn").addEventListener("click", function () {
+    if (!state.cells.some(Boolean)) return;
+    if (!confirm("清空所有豆子吗？")) return;
+    pushUndo();
+    state.cells = new Array(SIZE * SIZE).fill(null);
+    paintBoard($("editBoard"), state.cells);
+  });
+  $("exportBtn").addEventListener("click", exportPNG);
+
+  var board = $("editBoard");
+  board.addEventListener("contextmenu", function (e) { e.preventDefault(); });
+  board.addEventListener("pointerdown", function (e) {
+    var cell = e.target.closest(".cell");
+    if (!cell) return;
+    e.preventDefault();
+    pushUndo();
+    state.drawing = true;
+    state.strokeErase = state.eraser || e.button === 2;
+    applyCell(cell, state.strokeErase);
+  });
+  window.addEventListener("pointermove", function (e) {
+    if (!state.drawing) return;
+    var el = document.elementFromPoint(e.clientX, e.clientY);
+    if (el && el.classList.contains("cell") && board.contains(el)) applyCell(el, state.strokeErase);
+  });
+  window.addEventListener("pointerup", function () { state.drawing = false; });
+  window.addEventListener("pointercancel", function () { state.drawing = false; });
+
+  // 查看页
+  $("viewerBack").addEventListener("click", function () { show("home"); renderWorks(); });
+  $("viewEdit").addEventListener("click", function () { openEditor(state.viewId); });
+  $("viewDelete").addEventListener("click", function () {
+    var w = state.works.find(function (x) { return x.id === state.viewId; });
+    if (!w || !confirm("删除「" + w.name + "」吗？删除后不能恢复。")) return;
+    state.works = state.works.filter(function (x) { return x.id !== state.viewId; });
+    persist();
+    toast("已删除");
+    show("home");
+    renderWorks();
+  });
+
+  // 命名弹窗
+  $("nameCancel").addEventListener("click", function () { $("nameModal").classList.add("hidden"); });
+  $("nameOk").addEventListener("click", confirmSave);
+  $("nameInput").addEventListener("keydown", function (e) { if (e.key === "Enter") confirmSave(); });
+
+  state.works = loadWorks();
+  buildBoard(board, false);
+  paintBoard(board, state.cells);
+  renderPalette();
+  renderWorks();
+})();
+</script>
+</body>
+</html>
